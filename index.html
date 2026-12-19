@@ -159,12 +159,16 @@ const app=document.getElementById('app');
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function isEng(s){return /^[A-Za-z0-9]/.test(s.trim())}
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function shuffledQ(q){const order=shuffle(q.o.map((o,i)=>i));return Object.assign({},q,{o:order.map(i=>q.o[i]),a:order.indexOf(q.a)})}
+function gradeWord(pct){return pct>=90?'ممتاز 🏆':pct>=80?'جيد جدًا 🌟':pct>=70?'جيد 👍':pct>=50?'مقبول 💪':'يحتاج مراجعة 📚'}
+function resetSubjectScore(id){if(!confirm('تصفير درجة '+SUBJECTS[id].name+' وتقدمها والبدء من جديد؟'))return false;delete P.best[id];Object.keys(P.seen).forEach(k=>{if(k.startsWith(id+':'))delete P.seen[k]});save();return true}
+function resetAllScores(){if(!confirm('تصفير كل الدرجات والنقاط والتقدم والبدء من جديد؟'))return;P={points:0,quizzes:0,correct:0,best:{},seen:{}};save();home()}
 function subjProgress(id){const s=SUBJECTS[id];const seen=Object.keys(P.seen).filter(k=>k.startsWith(id+":")).length;return Math.min(100,Math.round(seen/Math.max(1,s.questions.length)*100))}
 function home(){
  let h='<button class="bigbtn" onclick="startQuiz(null,null)">🔥 تحدي كل المواد — اختبار شامل مثير</button><div class="grid">';
  for(const id in SUBJECTS){const s=SUBJECTS[id];const pr=subjProgress(id);
   h+='<div class="subj" onclick="subject(\''+id+'\')"><div class="ic">'+s.icon+'</div><h3>'+esc(s.name)+'</h3><small>'+s.questions.length+' سؤال • '+s.units.length+' وحدات</small><div class="bar"><i style="width:'+pr+'%"></i></div><small>تقدمي '+pr+'٪'+(P.best[id]!=null?' • أفضل نتيجة '+P.best[id]+'٪':'')+'</small></div>'}
- h+='</div>';
+ h+='</div><div class="row"><button class="btn" onclick="resetAllScores()">🧹 تصفير كل الدرجات والبدء من جديد</button></div><div class="mut center">🔀 الأسئلة والاختيارات تتخلط تلقائيًا في كل اختبار حتى لا تحفظ أماكن الإجابات</div>';
  app.innerHTML=h;window.scrollTo(0,0);
 }
 let curSubj=null,curType="الكل";
@@ -174,6 +178,7 @@ function subject(id){
  h+='<div class="card center"><div style="font-size:46px">'+s.icon+'</div><h2>'+esc(s.name)+'</h2><div class="mut">'+s.questions.length+' سؤال بالإجابات والشرح</div></div>';
  h+='<div class="row"><button class="btn pri" onclick="study(\''+id+'\',null)">📖 أسئلة تفصيلية بالإجابات</button><button class="btn orange" onclick="startQuiz(\''+id+'\',null)">🏆 اختبار شامل للمادة</button></div>';
  h+='<div class="row"><button class="btn" onclick="printSheet(\''+id+'\',null,false)">🖨️ طباعة ورقة أسئلة</button><button class="btn" onclick="printSheet(\''+id+'\',null,true)">🔑 طباعة نموذج الإجابة</button></div>';
+ h+='<div class="row"><button class="btn" onclick="if(resetSubjectScore(\''+id+'\'))subject(\''+id+'\')">🧹 تصفير درجة المادة والبدء من جديد</button></div>';
  h+='<h3 style="margin:16px 2px 4px">الوحدات والدروس</h3>';
  s.units.forEach((u,i)=>{
   const n=s.questions.filter(q=>q.u===i).length;
@@ -185,19 +190,33 @@ function typeChips(fn){
  return '<div class="row" style="justify-content:flex-start">'+TYPES.map(t=>'<button class="chip'+(curType===t?' on':'')+'" onclick="curType=\''+t+'\';'+fn+'">أسئلة '+t+'</button>').join('')+'</div>';
 }
 let studyState=null;
-function studyCard(id,s,x,n){const q=x.q;
- let h='<div class="card"><span class="chip">أسئلة '+q.t+'</span><span class="chip">'+esc(s.units[q.u].name)+'</span><div class="q'+(isEng(q.q)?' ltr':'')+'">'+(n+1)+'. '+esc(q.q)+'</div>';
- q.o.forEach((o,oi)=>{h+='<div class="opt'+(isEng(o)?' ltr':'')+'" style="cursor:default">'+'أبجد'[oi]+') '+esc(o)+'</div>'});
- h+='<button class="btn pri" onclick="this.nextElementSibling.style.display=\'block\';this.style.display=\'none\';markSeen(\''+id+'\','+x.i+')">👀 إظهار الإجابة والشرح</button>';
+let studyShuffle=false;
+function studyCard(id,s,x,n){const q=shuffledQ(x.q);
+ let h='<div class="card study-card" data-sid="'+id+'" data-qi="'+x.i+'"><span class="chip">أسئلة '+q.t+'</span><span class="chip">'+esc(s.units[q.u].name)+'</span><div class="q'+(isEng(q.q)?' ltr':'')+'">'+(n+1)+'. '+esc(q.q)+'</div><div class="mut">👆 اضغط على إجابتك وستتلون بالأخضر إن صحت وبالأحمر إن أخطأت</div>';
+ q.o.forEach((o,oi)=>{h+='<button class="opt'+(isEng(o)?' ltr':'')+'" data-good="'+(oi===q.a?1:0)+'" onclick="studyAnswer(this)">'+'أبجد'[oi]+') '+esc(o)+'</button>'});
+ h+='<button class="btn pri" onclick="studyReveal(this)">👀 إظهار الإجابة والشرح</button>';
  h+='<div class="expl" style="display:none">✅ الإجابة: <b>'+esc(q.o[q.a])+'</b><br>'+esc(q.e)+'</div></div>';
  return h;
 }
+function studyMark(card,chosen){
+ if(card.dataset.done)return;card.dataset.done=1;
+ card.querySelectorAll('.opt').forEach(b=>{b.disabled=true;
+  if(b.dataset.good==='1'){b.classList.add('good');if(!b.textContent.startsWith('✅'))b.textContent='✅ '+b.textContent}
+  else if(b===chosen){b.classList.add('wrong');b.textContent='❌ '+b.textContent}});
+ const ex=card.querySelector('.expl');if(ex)ex.style.display='block';
+ const rv=card.querySelector('.btn.pri');if(rv)rv.style.display='none';
+ markSeen(card.dataset.sid,+card.dataset.qi);
+}
+function studyAnswer(btn){studyMark(btn.closest('.study-card'),btn)}
+function studyReveal(btn){studyMark(btn.closest('.study-card'),null)}
 function study(id,unit){
  const s=SUBJECTS[id];
  let qs=s.questions.map((q,i)=>({q,i})).filter(x=>(unit==null||x.q.u===unit)&&(curType==="الكل"||x.q.t===curType));
- studyState={id,qs,shown:0};
+ if(studyShuffle)qs=shuffle(qs);
+ studyState={id,unit,qs,shown:0};
  let h='<button class="back" onclick="subject(\''+id+'\')">‹ '+esc(s.name)+'</button><h2>📖 أسئلة تفصيلية بالإجابات'+(unit!=null?' — '+esc(s.units[unit].name):'')+' ('+qs.length+' سؤال)</h2>';
  h+=typeChips("study('"+id+"',"+(unit==null?'null':unit)+")");
+ h+='<div class="row"><button class="btn orange" onclick="studyShuffle=!studyShuffle;study(\''+id+'\','+(unit==null?'null':unit)+')">🔀 '+(studyShuffle?'إلغاء الخلط (ترتيب الكتاب)':'خلط الأسئلة والاختيارات')+'</button>'+(studyShuffle?'<button class="btn" onclick="study(\''+id+'\','+(unit==null?'null':unit)+')">🔀 خلط من جديد</button>':'')+'</div>';
  if(!qs.length)h+='<div class="card">لا توجد أسئلة من هذا النوع هنا.</div>';
  h+='<div id="studyList"></div><div id="studyMore"></div>';
  app.innerHTML=h;window.scrollTo(0,0);moreStudy();
@@ -218,7 +237,7 @@ function startQuiz(id,unit){
  else{for(const sid in SUBJECTS)SUBJECTS[sid].questions.forEach((q,i)=>pool.push({sid,qi:i,q}))}
  pool=shuffle(pool);
  const count=Math.min(20,pool.length);
- quiz={id,unit,items:pool.slice(0,count),idx:0,score:0,answered:false,seconds:0};
+ quiz={id,unit,items:pool.slice(0,count).map(it=>({sid:it.sid,qi:it.qi,q:shuffledQ(it.q)})),idx:0,score:0,correctCount:0,answered:false,seconds:0};
  clearInterval(timerInt);timerInt=setInterval(()=>{if(quiz){quiz.seconds++;const t=document.getElementById('qtimer');if(t)t.textContent=fmtTime(quiz.seconds)}},1000);
  renderQ();
 }
@@ -232,19 +251,20 @@ function renderQ(){
  h+='<div style="margin-top:10px"><span class="chip">'+esc(s.name)+'</span><span class="chip">أسئلة '+q.t+'</span><span class="chip">'+esc(s.units[q.u].name)+'</span></div>';
  h+='<div class="q'+(isEng(q.q)?' ltr':'')+'">'+esc(q.q)+'</div>';
  q.o.forEach((o,oi)=>{h+='<button class="opt'+(isEng(o)?' ltr':'')+'" id="opt'+oi+'" onclick="answer('+oi+')">'+'أبجد'[oi]+') '+esc(o)+'</button>'});
- h+='<div id="feedback"></div></div>';
+ h+='<div id="feedback"></div><div class="row"><button class="btn" onclick="reshuffleRemaining()">🔀 خلط الأسئلة والاختيارات الباقية</button></div></div>';
  app.innerHTML=h;window.scrollTo(0,0);quiz.answered=false;
 }
 function answer(oi){
  if(quiz.answered)return;quiz.answered=true;
  const it=quiz.items[quiz.idx],q=it.q;
  const good=oi===q.a;
- if(good){quiz.score+=10;P.correct++;P.points+=10}else{P.points+=2}
+ if(good){quiz.score+=10;quiz.correctCount++;P.correct++;P.points+=10}else{P.points+=2}
  P.seen[it.sid+":"+it.qi]=1;save();
  q.o.forEach((o,i)=>{const b=document.getElementById('opt'+i);b.disabled=true;if(i===q.a){b.classList.add('good');b.textContent='✅ '+b.textContent}else if(i===oi){b.classList.add('wrong');b.textContent='❌ '+b.textContent}});
  const praise=["أحسنت يا بطل! 🎉","رائع! إجابة صحيحة 🌟","ممتاز! واصل التقدم 🚀","برافو عليك! 👏"];
  document.getElementById('feedback').innerHTML='<div class="expl">'+(good?praise[Math.floor(Math.random()*praise.length)]:'❌ ليست الإجابة الصحيحة، لا بأس — تعلمها الآن:')+'<br>✅ الإجابة الصحيحة: <b>'+esc(q.o[q.a])+'</b><br>'+esc(q.e)+'</div><button class="bigbtn" onclick="nextQ()">'+(quiz.idx+1<quiz.items.length?'السؤال التالي ›':'عرض النتيجة 🏁')+'</button>';
 }
+function reshuffleRemaining(){if(!quiz)return;const from=quiz.answered?quiz.idx+1:quiz.idx;const rest=shuffle(quiz.items.slice(from)).map(it=>({sid:it.sid,qi:it.qi,q:shuffledQ(it.q)}));quiz.items=quiz.items.slice(0,from).concat(rest);if(!quiz.answered)renderQ();else alert('تم خلط الأسئلة الباقية 🔀')}
 function nextQ(){quiz.idx++;if(quiz.idx<quiz.items.length)renderQ();else finishQuiz()}
 function quitQuiz(){clearInterval(timerInt);const id=quiz&&quiz.id;quiz=null;id?subject(id):home()}
 function finishQuiz(){
@@ -252,16 +272,18 @@ function finishQuiz(){
  const total=quiz.items.length*10,pct=Math.round(quiz.score/total*100);
  P.quizzes++;if(quiz.id&&(P.best[quiz.id]==null||pct>P.best[quiz.id]))P.best[quiz.id]=pct;save();
  const msg=pct>=90?'🏆 مذهل! أنت نجم المادة':pct>=75?'🌟 أحسنت! نتيجة رائعة':pct>=50?'💪 جيد! راجع الأخطاء وستتفوق':'📚 لا تستسلم! راجع الأسئلة بالإجابات ثم حاول مجددًا';
- let h='<div class="card center"><h2>'+msg+'</h2><div class="score">'+pct+'٪</div><div class="mut">نقاطك '+quiz.score+' من '+total+' • الوقت '+fmtTime(quiz.seconds)+'</div>';
- h+='<div class="row"><button class="btn orange" onclick="startQuiz('+(quiz.id?"'"+quiz.id+"'":'null')+','+(quiz.unit==null?'null':quiz.unit)+')">🔁 إعادة الاختبار</button>';
+ let h='<div class="card center"><h2>'+msg+'</h2><div class="mut" style="font-size:18px">🎓 درجتك</div><div class="score">'+quiz.correctCount+' من '+quiz.items.length+'</div><div style="font-size:26px;font-weight:900">'+pct+'٪ — '+gradeWord(pct)+'</div><div class="mut">نقاطك '+quiz.score+' من '+total+' • الوقت '+fmtTime(quiz.seconds)+(quiz.id&&P.best[quiz.id]!=null?' • أفضل نتيجة للمادة '+P.best[quiz.id]+'٪':'')+'</div>';
+ h+='<div class="row"><button class="btn orange" onclick="startQuiz('+(quiz.id?"'"+quiz.id+"'":'null')+','+(quiz.unit==null?'null':quiz.unit)+')">🔀 إعادة الاختبار بخلط جديد</button>';
  if(quiz.id)h+='<button class="btn pri" onclick="study(\''+quiz.id+'\',null)">📖 مراجعة الأسئلة بالإجابات</button><button class="btn" onclick="subject(\''+quiz.id+'\')">‹ المادة</button>';
  else h+='<button class="btn" onclick="home()">‹ كل المواد</button>';
+ h+='</div><div class="row"><button class="btn" onclick="resetAndRestart()">🧹 تصفير الدرجة والبدء من جديد</button>';
  h+='</div></div>';
  app.innerHTML=h;window.scrollTo(0,0);
 }
+function resetAndRestart(){const id=quiz.id,unit=quiz.unit;if(id){if(!resetSubjectScore(id))return}else{if(!confirm('تصفير كل الدرجات والنقاط والتقدم والبدء من جديد؟'))return;P={points:0,quizzes:0,correct:0,best:{},seen:{}};save()}startQuiz(id,unit)}
 function printSheet(id,unit,withAnswers){
  const s=SUBJECTS[id];
- const allQs=s.questions.filter(q=>unit==null||q.u===unit);const qs=shuffle(allQs).slice(0,Math.min(40,allQs.length));
+ const allQs=s.questions.filter(q=>unit==null||q.u===unit);const qs=shuffle(allQs).slice(0,Math.min(40,allQs.length)).map(shuffledQ);
  let h='<h1>مذاكرتي | ثالث متوسط — الفصل الأول</h1><h2 style="text-align:center">'+esc(s.name)+(unit!=null?' — '+esc(s.units[unit].name):' — كل الوحدات')+(withAnswers?' (نموذج الإجابة)':' (ورقة أسئلة)')+'</h2><p>الاسم: ............................ &nbsp;&nbsp; الفصل: ............ &nbsp;&nbsp; التاريخ: ............</p>';
  qs.forEach((q,n)=>{
   h+='<div class="pq"><b>'+(n+1)+'. </b><span'+(isEng(q.q)?' dir="ltr"':'')+'>'+esc(q.q)+'</span>';
