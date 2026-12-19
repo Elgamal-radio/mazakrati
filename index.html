@@ -55,6 +55,17 @@ button.chip.on{background:var(--pri);color:#fff;border-color:var(--pri)}
 .back{background:none;border:0;color:var(--pri);font-size:17px;font-weight:900;cursor:pointer;padding:6px 0;font-family:inherit}
 .score{font-size:52px;font-weight:900;text-align:center;margin:8px 0}
 .center{text-align:center}
+.plan-day{border:2px solid var(--line);border-radius:18px;padding:12px;margin:12px 0;background:#fff}
+.plan-day.today{border-color:var(--pri2);box-shadow:0 4px 16px rgba(255,122,0,.25)}
+.session{display:flex;gap:10px;align-items:center;border:2px solid var(--line);border-radius:14px;padding:10px;margin:8px 0;flex-wrap:wrap}
+.session.done{background:#E8F8EE;border-color:#16A34A}
+.session .grow{flex:1;min-width:160px}
+select,input[type=text],textarea{font-family:inherit;font-size:16px;padding:11px;border:2px solid var(--line);border-radius:12px;width:100%;background:#fff;color:var(--ink)}
+label.f{display:block;font-weight:900;margin:10px 0 4px}
+.matchrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center;margin:8px 0}
+.matchrow select.good{background:#16A34A;color:#fff}.matchrow select.wrong{background:#DC2626;color:#fff}
+.ordbtn.picked{background:var(--pri);color:#fff}
+@media(max-width:640px){.matchrow{grid-template-columns:1fr}}
 footer{color:var(--mut);font-size:12px;text-align:center;line-height:1.9;padding:10px}
 #printArea{display:none}
 /* Responsive: phone / tablet / laptop */
@@ -137,7 +148,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;line-height:1.9;padding
 <body>
 <header>
 <h1>📚 مذاكرتي | ثالث متوسط</h1>
-<p>الفصل الدراسي الأول — 2126 سؤال بالإجابات والشرح لكل المواد</p>
+<p>الفصل الدراسي الأول — أسئلة بكل الأشكال بالإجابات والشرح لكل المواد</p>
 <div class="stats">
 <span class="stat">⭐ نقاطي: <b id="stPoints">0</b></span>
 <span class="stat">🏅 اختبارات: <b id="stQuizzes">0</b></span>
@@ -153,7 +164,7 @@ const TYPES=["الكل","منهجي","كتابي","معلمي","مادتي"];
 const KEY="mazakrati_g9_t1_v1";
 let P=JSON.parse(localStorage.getItem(KEY)||"{}");
 P.points=P.points||0;P.quizzes=P.quizzes||0;P.correct=P.correct||0;P.best=P.best||{};P.seen=P.seen||{};
-function save(){localStorage.setItem(KEY,JSON.stringify(P));renderStats()}
+function ensureP(){P.points=P.points||0;P.quizzes=P.quizzes||0;P.correct=P.correct||0;P.best=P.best||{};P.seen=P.seen||{};P.wrong=P.wrong||{};P.plan=P.plan||{};P.plan.hours=P.plan.hours||2;P.plan.days=P.plan.days||5;P.plan.mins=P.plan.mins||40;P.plan.prog=P.plan.prog||{};P.plan.awarded=P.plan.awarded||{}}function save(){ensureP();localStorage.setItem(KEY,JSON.stringify(P));renderStats()}
 function renderStats(){stPoints.textContent=P.points;stQuizzes.textContent=P.quizzes;stCorrect.textContent=P.correct}
 const app=document.getElementById('app');
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
@@ -165,7 +176,7 @@ function resetSubjectScore(id){if(!confirm('تصفير درجة '+SUBJECTS[id].n
 function resetAllScores(){if(!confirm('تصفير كل الدرجات والنقاط والتقدم والبدء من جديد؟'))return;P={points:0,quizzes:0,correct:0,best:{},seen:{}};save();home()}
 function subjProgress(id){const s=SUBJECTS[id];const seen=Object.keys(P.seen).filter(k=>k.startsWith(id+":")).length;return Math.min(100,Math.round(seen/Math.max(1,s.questions.length)*100))}
 function home(){
- let h='<button class="bigbtn" onclick="startQuiz(null,null)">🔥 تحدي كل المواد — اختبار شامل مثير</button><div class="grid">';
+ let h=todayReminder()+'<button class="bigbtn" style="background:linear-gradient(120deg,#6C3CE9,#00A6A6)" onclick="planPage()">📅 جدول المذاكرة — المواد الأساسية</button><button class="bigbtn" onclick="startQuiz(null,null)">🔥 تحدي كل المواد — اختبار شامل مثير</button><div class="grid">';
  for(const id in SUBJECTS){const s=SUBJECTS[id];const pr=subjProgress(id);
   h+='<div class="subj" onclick="subject(\''+id+'\')"><div class="ic">'+s.icon+'</div><h3>'+esc(s.name)+'</h3><small>'+s.questions.length+' سؤال • '+s.units.length+' وحدات</small><div class="bar"><i style="width:'+pr+'%"></i></div><small>تقدمي '+pr+'٪'+(P.best[id]!=null?' • أفضل نتيجة '+P.best[id]+'٪':'')+'</small></div>'}
  h+='</div><div class="row"><button class="btn" onclick="resetAllScores()">🧹 تصفير كل الدرجات والبدء من جديد</button></div><div class="mut center">🔀 الأسئلة والاختيارات تتخلط تلقائيًا في كل اختبار حتى لا تحفظ أماكن الإجابات</div>';
@@ -177,7 +188,8 @@ function subject(id){
  let h='<button class="back" onclick="home()">‹ كل المواد</button>';
  h+='<div class="card center"><div style="font-size:46px">'+s.icon+'</div><h2>'+esc(s.name)+'</h2><div class="mut">'+s.questions.length+' سؤال بالإجابات والشرح</div></div>';
  h+='<div class="row"><button class="btn pri" onclick="study(\''+id+'\',null)">📖 أسئلة تفصيلية بالإجابات</button><button class="btn orange" onclick="startQuiz(\''+id+'\',null)">🏆 اختبار شامل للمادة</button></div>';
- h+='<div class="row"><button class="btn" onclick="printSheet(\''+id+'\',null,false)">🖨️ طباعة ورقة أسئلة</button><button class="btn" onclick="printSheet(\''+id+'\',null,true)">🔑 طباعة نموذج الإجابة</button></div>';
+ h+='<div class="card"><h3>أجزاء المذاكرة</h3><div class="row"><button class="btn pri" onclick="study(\''+id+'\',null)">١) 📖 جزء الأسئلة</button><button class="btn orange" onclick="startQuiz(\''+id+'\',null)">٢) 🔀 جزء خلط الأسئلة</button><button class="btn" onclick="startReview(\''+id+'\')">٣) 🔁 جزء المراجعة — غلطت في '+(P.wrong&&P.wrong[id]?P.wrong[id].length:0)+' سؤال</button></div><div class="row"><button class="btn" onclick="startSim(\''+id+'\')">⏱️ اختبار محاكاة بوقت (٢٠ سؤال / ٢٠ دقيقة)</button></div></div>';
+  h+='<div class="row"><button class="btn" onclick="printSheet(\''+id+'\',null,false)">🖨️ طباعة ورقة أسئلة</button><button class="btn" onclick="printSheet(\''+id+'\',null,true)">🔑 طباعة نموذج الإجابة</button></div>';
  h+='<div class="row"><button class="btn" onclick="if(resetSubjectScore(\''+id+'\'))subject(\''+id+'\')">🧹 تصفير درجة المادة والبدء من جديد</button></div>';
  h+='<h3 style="margin:16px 2px 4px">الوحدات والدروس</h3>';
  s.units.forEach((u,i)=>{
@@ -191,7 +203,7 @@ function typeChips(fn){
 }
 let studyState=null;
 let studyShuffle=false;
-function studyCard(id,s,x,n){const q=shuffledQ(x.q);
+function studyCard(id,s,x,n){if(x.q.kind&&x.q.kind!=='mcq')return extraCard(id,s,x,n);const q=shuffledQ(x.q);
  let h='<div class="card study-card" data-sid="'+id+'" data-qi="'+x.i+'"><span class="chip">أسئلة '+q.t+'</span><span class="chip">'+esc(s.units[q.u].name)+'</span><div class="q'+(isEng(q.q)?' ltr':'')+'">'+(n+1)+'. '+esc(q.q)+'</div><div class="mut">👆 اضغط على إجابتك وستتلون بالأخضر إن صحت وبالأحمر إن أخطأت</div>';
  q.o.forEach((o,oi)=>{h+='<button class="opt'+(isEng(o)?' ltr':'')+'" data-good="'+(oi===q.a?1:0)+'" onclick="studyAnswer(this)">'+'أبجد'[oi]+') '+esc(o)+'</button>'});
  h+='<button class="btn pri" onclick="studyReveal(this)">👀 إظهار الإجابة والشرح</button>';
@@ -205,13 +217,13 @@ function studyMark(card,chosen){
   else if(b===chosen){b.classList.add('wrong');b.textContent='❌ '+b.textContent}});
  const ex=card.querySelector('.expl');if(ex)ex.style.display='block';
  const rv=card.querySelector('.btn.pri');if(rv)rv.style.display='none';
- markSeen(card.dataset.sid,+card.dataset.qi);
+ const _good=!!(chosen&&chosen.dataset.good==='1');recordResult(card.dataset.sid,card.dataset.qi,_good,'study');markSeen(card.dataset.sid,card.dataset.qi);
 }
 function studyAnswer(btn){studyMark(btn.closest('.study-card'),btn)}
 function studyReveal(btn){studyMark(btn.closest('.study-card'),null)}
 function study(id,unit){
  const s=SUBJECTS[id];
- let qs=s.questions.map((q,i)=>({q,i})).filter(x=>(unit==null||x.q.u===unit)&&(curType==="الكل"||x.q.t===curType));
+ let qs=s.questions.map((q,i)=>({q,i})).concat(EXTRA.filter(x=>x.sid===id).map(x=>({q:x.q,i:x.id}))).filter(x=>(unit==null||x.q.u===unit)&&(curType==="الكل"||x.q.t===curType));
  if(studyShuffle)qs=shuffle(qs);
  studyState={id,unit,qs,shown:0};
  let h='<button class="back" onclick="subject(\''+id+'\')">‹ '+esc(s.name)+'</button><h2>📖 أسئلة تفصيلية بالإجابات'+(unit!=null?' — '+esc(s.units[unit].name):'')+' ('+qs.length+' سؤال)</h2>';
@@ -231,40 +243,40 @@ function moreStudy(){
 }
 function markSeen(id,i){P.seen[id+":"+i]=1;P.points+=1;save()}
 let quiz=null,timerInt=null;
-function startQuiz(id,unit){
+function startQuiz(id,unit,opts){opts=opts||{};
  let pool=[];
- if(id){SUBJECTS[id].questions.forEach((q,i)=>{if(unit==null||q.u===unit)pool.push({sid:id,qi:i,q})})}
- else{for(const sid in SUBJECTS)SUBJECTS[sid].questions.forEach((q,i)=>pool.push({sid,qi:i,q}))}
+ if(opts.pool){pool=opts.pool.slice()}else if(id){SUBJECTS[id].questions.forEach((q,i)=>{if(unit==null||q.u===unit)pool.push({sid:id,qi:i,q})});EXTRA.filter(x=>x.sid===id&&(unit==null||x.q.u===unit)).forEach(x=>pool.push({sid:id,qi:x.id,q:x.q}))}
+ else{for(const sid in SUBJECTS){SUBJECTS[sid].questions.forEach((q,i)=>pool.push({sid,qi:i,q}));EXTRA.filter(x=>x.sid===sid).forEach(x=>pool.push({sid,qi:x.id,q:x.q}))}}
  pool=shuffle(pool);
- const count=Math.min(20,pool.length);
- quiz={id,unit,items:pool.slice(0,count).map(it=>({sid:it.sid,qi:it.qi,q:shuffledQ(it.q)})),idx:0,score:0,correctCount:0,answered:false,seconds:0};
- clearInterval(timerInt);timerInt=setInterval(()=>{if(quiz){quiz.seconds++;const t=document.getElementById('qtimer');if(t)t.textContent=fmtTime(quiz.seconds)}},1000);
+ const count=Math.min(opts.count||20,pool.length);
+ quiz={id,unit,mode:opts.mode||'quiz',sim:!!opts.sim,left:opts.sim?1200:0,items:pool.slice(0,count).map(it=>({sid:it.sid,qi:it.qi,q:it.q.kind?it.q:shuffledQ(it.q)})),idx:0,score:0,correctCount:0,answered:false,seconds:0};
+ clearInterval(timerInt);timerInt=setInterval(()=>{if(quiz){quiz.seconds++;if(quiz.sim){quiz.left--;if(quiz.left<=0){finishQuiz();return}}const t=document.getElementById('qtimer');if(t)t.textContent=quiz.sim?'المتبقي '+fmtTime(Math.max(0,quiz.left)):fmtTime(quiz.seconds)}},1000);
  renderQ();
 }
 function fmtTime(s){return Math.floor(s/60)+":"+String(s%60).padStart(2,'0')}
 function renderQ(){
  const it=quiz.items[quiz.idx],q=it.q,s=SUBJECTS[it.sid];
- const title=quiz.id?(quiz.unit==null?'🏆 اختبار شامل — '+s.name:'⚡ اختبار '+s.units[quiz.unit].name):'🔥 تحدي كل المواد';
+ const title=quiz.mode==='review'?'🔁 مراجعة أسئلة غلطت فيها — '+s.name:quiz.mode==='sim'?'⏱️ اختبار محاكاة — '+s.name:(quiz.id?(quiz.unit==null?'🏆 اختبار شامل — '+s.name:'⚡ اختبار '+s.units[quiz.unit].name):'🔥 تحدي كل المواد');
  let h='<button class="back" onclick="quitQuiz()">‹ إنهاء الاختبار</button>';
  h+='<div class="card"><div class="mut">'+title+'</div><h3>السؤال '+(quiz.idx+1)+' من '+quiz.items.length+' &nbsp;•&nbsp; ⏱️ <span id="qtimer">'+fmtTime(quiz.seconds)+'</span> &nbsp;•&nbsp; ⭐ '+quiz.score+'</h3>';
  h+='<div class="bar"><i style="width:'+Math.round(quiz.idx/quiz.items.length*100)+'%"></i></div>';
  h+='<div style="margin-top:10px"><span class="chip">'+esc(s.name)+'</span><span class="chip">أسئلة '+q.t+'</span><span class="chip">'+esc(s.units[q.u].name)+'</span></div>';
  h+='<div class="q'+(isEng(q.q)?' ltr':'')+'">'+esc(q.q)+'</div>';
- q.o.forEach((o,oi)=>{h+='<button class="opt'+(isEng(o)?' ltr':'')+'" id="opt'+oi+'" onclick="answer('+oi+')">'+'أبجد'[oi]+') '+esc(o)+'</button>'});
+ h+=kindHTML(q,'quiz');
  h+='<div id="feedback"></div><div class="row"><button class="btn" onclick="reshuffleRemaining()">🔀 خلط الأسئلة والاختيارات الباقية</button></div></div>';
- app.innerHTML=h;window.scrollTo(0,0);quiz.answered=false;
+ app.innerHTML=h;window.scrollTo(0,0);quiz.answered=false;_picked=[];
 }
 function answer(oi){
  if(quiz.answered)return;quiz.answered=true;
  const it=quiz.items[quiz.idx],q=it.q;
  const good=oi===q.a;
  if(good){quiz.score+=10;quiz.correctCount++;P.correct++;P.points+=10}else{P.points+=2}
- P.seen[it.sid+":"+it.qi]=1;save();
+ P.seen[it.sid+":"+it.qi]=1;recordResult(it.sid,it.qi,good,quiz.mode==='review'?'review':'quiz');save();
  q.o.forEach((o,i)=>{const b=document.getElementById('opt'+i);b.disabled=true;if(i===q.a){b.classList.add('good');b.textContent='✅ '+b.textContent}else if(i===oi){b.classList.add('wrong');b.textContent='❌ '+b.textContent}});
  const praise=["أحسنت يا بطل! 🎉","رائع! إجابة صحيحة 🌟","ممتاز! واصل التقدم 🚀","برافو عليك! 👏"];
  document.getElementById('feedback').innerHTML='<div class="expl">'+(good?praise[Math.floor(Math.random()*praise.length)]:'❌ ليست الإجابة الصحيحة، لا بأس — تعلمها الآن:')+'<br>✅ الإجابة الصحيحة: <b>'+esc(q.o[q.a])+'</b><br>'+esc(q.e)+'</div><button class="bigbtn" onclick="nextQ()">'+(quiz.idx+1<quiz.items.length?'السؤال التالي ›':'عرض النتيجة 🏁')+'</button>';
 }
-function reshuffleRemaining(){if(!quiz)return;const from=quiz.answered?quiz.idx+1:quiz.idx;const rest=shuffle(quiz.items.slice(from)).map(it=>({sid:it.sid,qi:it.qi,q:shuffledQ(it.q)}));quiz.items=quiz.items.slice(0,from).concat(rest);if(!quiz.answered)renderQ();else alert('تم خلط الأسئلة الباقية 🔀')}
+function reshuffleRemaining(){if(!quiz)return;const from=quiz.answered?quiz.idx+1:quiz.idx;const rest=shuffle(quiz.items.slice(from)).map(it=>({sid:it.sid,qi:it.qi,q:it.q.kind?it.q:shuffledQ(it.q)}));quiz.items=quiz.items.slice(0,from).concat(rest);if(!quiz.answered)renderQ();else alert('تم خلط الأسئلة الباقية 🔀')}
 function nextQ(){quiz.idx++;if(quiz.idx<quiz.items.length)renderQ();else finishQuiz()}
 function quitQuiz(){clearInterval(timerInt);const id=quiz&&quiz.id;quiz=null;id?subject(id):home()}
 function finishQuiz(){
@@ -276,25 +288,289 @@ function finishQuiz(){
  h+='<div class="row"><button class="btn orange" onclick="startQuiz('+(quiz.id?"'"+quiz.id+"'":'null')+','+(quiz.unit==null?'null':quiz.unit)+')">🔀 إعادة الاختبار بخلط جديد</button>';
  if(quiz.id)h+='<button class="btn pri" onclick="study(\''+quiz.id+'\',null)">📖 مراجعة الأسئلة بالإجابات</button><button class="btn" onclick="subject(\''+quiz.id+'\')">‹ المادة</button>';
  else h+='<button class="btn" onclick="home()">‹ كل المواد</button>';
- h+='</div><div class="row"><button class="btn" onclick="resetAndRestart()">🧹 تصفير الدرجة والبدء من جديد</button>';
+ h+='<div class="row"><button class="btn" onclick="planPage()">📅 جدول المذاكرة</button>'+(quiz.id?'<button class="btn" onclick="startReview(\''+quiz.id+'\')">🔁 مراجعة الغلطات ('+(P.wrong[quiz.id]?P.wrong[quiz.id].length:0)+')</button>':'')+'</div>';
+  h+='</div><div class="row"><button class="btn" onclick="resetAndRestart()">🧹 تصفير الدرجة والبدء من جديد</button>';
  h+='</div></div>';
  app.innerHTML=h;window.scrollTo(0,0);
 }
 function resetAndRestart(){const id=quiz.id,unit=quiz.unit;if(id){if(!resetSubjectScore(id))return}else{if(!confirm('تصفير كل الدرجات والنقاط والتقدم والبدء من جديد؟'))return;P={points:0,quizzes:0,correct:0,best:{},seen:{}};save()}startQuiz(id,unit)}
 function printSheet(id,unit,withAnswers){
  const s=SUBJECTS[id];
- const allQs=s.questions.filter(q=>unit==null||q.u===unit);const qs=shuffle(allQs).slice(0,Math.min(40,allQs.length)).map(shuffledQ);
+ const allQs=s.questions.filter(q=>unit==null||q.u===unit).concat(EXTRA.filter(x=>x.sid===id&&(unit==null||x.q.u===unit)).map(x=>x.q));const qs=shuffle(allQs).slice(0,Math.min(40,allQs.length)).map(q=>q.kind?q:shuffledQ(q));
  let h='<h1>مذاكرتي | ثالث متوسط — الفصل الأول</h1><h2 style="text-align:center">'+esc(s.name)+(unit!=null?' — '+esc(s.units[unit].name):' — كل الوحدات')+(withAnswers?' (نموذج الإجابة)':' (ورقة أسئلة)')+'</h2><p>الاسم: ............................ &nbsp;&nbsp; الفصل: ............ &nbsp;&nbsp; التاريخ: ............</p>';
  qs.forEach((q,n)=>{
   h+='<div class="pq"><b>'+(n+1)+'. </b><span'+(isEng(q.q)?' dir="ltr"':'')+'>'+esc(q.q)+'</span>';
-  q.o.forEach((o,oi)=>{h+='<div class="po"'+(isEng(o)?' dir="ltr" style="text-align:left"':'')+'>'+'أبجد'[oi]+') '+esc(o)+(withAnswers&&oi===q.a?' ✔':'')+'</div>'});
-  if(withAnswers)h+='<div>الشرح: '+esc(q.e)+'</div>';
+   h+=printKind(q,withAnswers);
   h+='</div>';
  });
  document.getElementById('printArea').innerHTML=h;
  window.print();
 }
-renderStats();home();
+
+/* ===== Extra question forms + study plan ===== */
+const CORE=['english','math','arabic','science'];
+const KINDNAME={tf:'صح / خطأ',fillc:'أكمل الفراغ',fillt:'أكمل الفراغ (كتابة)',match:'توصيل / مطابقة',order:'ترتيب خطوات',essay:'مقالي قصير'};
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function seededShuffle(a,r){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const ORDERSEQ=[
+['math',0,'حل المعادلة ٢س + ٦ = ١٤',['اطرح ٦ من الطرفين','اقسم الطرفين على ٢','س = ٤','تحقق بالتعويض في المعادلة الأصلية']],
+['math',0,'حل معادلة فيها أقواس',['وزّع الضرب على ما داخل القوس','اجمع الحدود المتشابهة','انقل الحدود الثابتة للطرف الآخر','اقسم على معامل س']],
+['math',4,'الحل بالتعويض',['حل إحدى المعادلتين بدلالة متغير','عوّض في المعادلة الأخرى','حل المعادلة الناتجة','عوّض لإيجاد المتغير الثاني']],
+['math',4,'الحل بالحذف',['اضرب المعادلتين لتوحيد معامل متغير','اجمع أو اطرح لحذف المتغير','حل المعادلة الناتجة','عوّض في إحدى المعادلتين']],
+['math',3,'حل متباينة',['انقل الثوابت لطرف والمتغير لطرف','اقسم على المعامل','اعكس إشارة المتباينة عند القسمة على عدد سالب','مثّل الحل على خط الأعداد']],
+['math',1,'إيجاد ميل مستقيم من نقطتين',['حدد إحداثيات النقطتين','احسب فرق الصادات','احسب فرق السينات','اقسم فرق الصادات على فرق السينات']],
+['math',2,'كتابة معادلة مستقيم',['أوجد الميل','أوجد الجزء المقطوع من محور الصادات','اكتب الصورة ص = م س + ب','تحقق بنقطة معلومة']],
+['math',1,'تحديد هل العلاقة دالة',['اكتب الأزواج المرتبة','ابحث عن س مكررة','إذا تكررت س مع ص مختلفة فليست دالة','إذا لم تتكرر فهي دالة']],
+['science',0,'خطوات الطريقة العلمية',['الملاحظة وطرح السؤال','وضع الفرضية','إجراء التجربة','تحليل النتائج والاستنتاج']],
+['science',2,'مراحل الانقسام المتساوي',['تضاعف المادة الوراثية','اصطفاف الكروموسومات في المنتصف','انفصال الكروماتيدات','تكوّن خليتين متماثلتين']],
+['science',3,'حل مسألة وراثة بمربع بانيت',['حدد الطرز الجينية للأبوين','اكتب الأمشاج المحتملة','املأ مربع بانيت','احسب النسب المتوقعة']],
+['science',4,'توزيع الإلكترونات',['حدد العدد الذري','وزع في المستوى الأول حتى ٢','وزع في المستوى الثاني حتى ٨','وزع الباقي في المستويات التالية']],
+['science',1,'تكوّن الصخور الرسوبية',['تجوية الصخور','نقل الرواسب','ترسيب الطبقات','الضغط والتماسك']],
+['science',5,'قراءة الجدول الدوري',['ابحث عن رمز العنصر','اقرأ العدد الذري','حدد الدورة والمجموعة','استنتج خصائص العنصر']],
+['science',2,'خطوات البناء الضوئي',['امتصاص الضوء بالكلوروفيل','امتصاص الماء وثاني أكسيد الكربون','إنتاج الجلوكوز','انطلاق الأكسجين']],
+['science',1,'حدوث الزلزال',['تراكم الإجهاد على الصدع','انكسار الصخور فجأة','انطلاق الطاقة في موجات','اهتزاز سطح الأرض']],
+['arabic',0,'إعراب جملة اسمية',['حدد المبتدأ','حدد الخبر','اذكر علامة رفع كل منهما','تحقق من المطابقة']],
+['arabic',1,'كتابة فقرة منظمة',['اكتب الجملة الرئيسة','أضف الأفكار الداعمة','اربط بأدوات الربط','اختم بجملة ختامية']],
+['arabic',2,'تحليل نص قرائي',['اقرأ النص قراءة صامتة','حدد الفكرة العامة','استخرج الأفكار الجزئية','استنتج الهدف من النص']],
+['arabic',0,'استخراج فاعل من جملة',['حدد الفعل','اسأل: من فعل؟','الفاعل هو الإجابة','اذكر علامة رفعه']],
+['arabic',1,'تلخيص نص',['اقرأ النص كاملًا','حدد الأفكار الرئيسة','اكتبها بأسلوبك','راجع عدم إضافة رأي شخصي']],
+['arabic',2,'كتابة رسالة رسمية',['اكتب التاريخ والجهة','اكتب التحية','اعرض الموضوع بوضوح','اختم بالشكر والتوقيع']],
+['english',0,'Making a daily routine sentence',['Choose the subject','Add the verb in present simple','Add -s for he/she/it','Add the time expression']],
+['english',2,'Planning a trip',['Choose the destination','Book the flight','Book the hotel','Pack your bags']],
+['english',3,'Shopping for clothes',['Enter the store','Try on the item','Check the price','Pay at the cashier']],
+['english',4,'Using present perfect',['Choose have or has','Add the past participle','Add since or for','Complete the sentence']],
+['english',5,'Asking for directions',['Excuse me','Ask where the place is','Listen to the directions','Thank the person']],
+['english',1,'Telling a life story',['Start with birth and childhood','Mention important events','Describe achievements','End with the present']],
+['english',0,'Writing a paragraph',['Write a topic sentence','Add supporting details','Use linking words','Write a concluding sentence']],
+['english',3,'Comparing two items',['Name the two items','Use comparative adjective','Add than','Complete the comparison']]
+];
+let EXTRA=[];
+(function buildExtra(){
+ const alloc={science:90,math:90,english:84,arabic:84,islamic:40,social:40,digital:40,quran:28,critical:28,art:18,life:18,sport:18};
+ let n=0;
+ for(const sid in SUBJECTS){
+  const s=SUBJECTS[sid],r=rng(12345+sid.length*777+sid.charCodeAt(0)*131);
+  const pool=seededShuffle(s.questions.map((q,i)=>({q,i})),r);
+  const total=alloc[sid]||20;let idx=0;
+  const take=()=>pool[idx++%pool.length];
+  const kinds=[['tf',Math.round(total*.32)],['fillc',Math.round(total*.28)],['fillt',Math.round(total*.20)],['match',Math.max(2,Math.round(total*.08))]];
+  kinds.forEach(([kind,count])=>{
+   for(let k=0;k<count;k++){
+    if(kind==='match'){
+      const unit=Math.floor(r()*s.units.length);
+      const cand=seededShuffle(s.questions.filter(q=>q.u===unit&&q.o[q.a].length<=40),r);
+      const pairs=[];const used=new Set();
+      for(const q of cand){const a=q.o[q.a];if(used.has(a))continue;used.add(a);pairs.push([q.q.length>70?q.q.slice(0,70)+'…':q.q,a]);if(pairs.length===4)break}
+      if(pairs.length<3)continue;
+      EXTRA.push({id:'x'+(++n),sid,q:{u:unit,t:'معلمي',kind,q:'وصّل كل سؤال بإجابته الصحيحة:',pairs,e:'راجع إجابات الوحدة: '+pairs.map(p=>p[1]).join('، ')}});
+      continue;
+    }
+    let it=take(),q=it.q,guard=0;
+    if(kind==='fillt'){while((q.o[q.a].length>28||/[\/،,]/.test(q.o[q.a]))&&guard++<pool.length){it=take();q=it.q}}
+    const correct=q.o[q.a];
+    if(kind==='tf'){
+      const truth=r()<0.5;const shown=truth?correct:q.o[(q.a+1+Math.floor(r()*(q.o.length-1)))%q.o.length];
+      EXTRA.push({id:'x'+(++n),sid,q:{u:q.u,t:q.t,kind,q:'صح أم خطأ؟ «'+shown+'» هي الإجابة الصحيحة عن: '+q.q,o:['صح','خطأ'],a:truth?0:1,e:q.e+' الإجابة الصحيحة: '+correct}});
+    }else if(kind==='fillc'){
+      EXTRA.push({id:'x'+(++n),sid,q:{u:q.u,t:q.t,kind,q:'أكمل الفراغ: '+q.q+' ____',o:q.o.slice(),a:q.a,e:q.e}});
+    }else{
+      EXTRA.push({id:'x'+(++n),sid,q:{u:q.u,t:q.t,kind,q:'أكمل الفراغ بكتابة الإجابة: '+q.q+' ____',answer:correct,e:q.e}});
+    }
+   }
+  });
+ }
+ ORDERSEQ.forEach(([sid,u,title,steps],i)=>{
+   EXTRA.push({id:'ord'+i,sid,q:{u,t:'معلمي',kind:'order',q:'رتّب الخطوات: '+title,steps,e:'الترتيب الصحيح: '+steps.join(' ← ')}});
+ });
+ for(const sid in SUBJECTS){const s=SUBJECTS[sid];
+  s.units.forEach((u,ui)=>{
+   EXTRA.push({id:'ess-'+sid+'-'+ui+'a',sid,q:{u:ui,t:'مادتي',kind:'essay',q:'سؤال مقالي قصير: اشرح باختصار أهم أفكار وحدة «'+u.name+'» في '+s.name+'.',model:u.summary,e:u.summary}});
+   EXTRA.push({id:'ess-'+sid+'-'+ui+'b',sid,q:{u:ui,t:'منهجي',kind:'essay',q:'سؤال مقالي قصير: ما أهم ما تعلمته في وحدة «'+u.name+'»؟ اكتب ٣ نقاط على الأقل.',model:u.summary,e:u.summary}});
+  });
+ }
+})();
+function extraCounts(){const c={};EXTRA.forEach(x=>c[x.q.kind]=(c[x.q.kind]||0)+1);return c}
+function normAns(s){return String(s||'').trim().toLowerCase().replace(/[ً-ٰٟ]/g,'').replace(/[إأآ]/g,'ا').replace(/ى/g,'ي').replace(/\s+/g,' ').replace(/[.\u060C,؛:!?؟]$/,'')}
+function recordResult(sid,qi,good,activity){
+ ensureP();P.wrong[sid]=P.wrong[sid]||[];
+ const key=String(qi);
+ if(!good){if(!P.wrong[sid].includes(key))P.wrong[sid].push(key)}
+ else if(activity==='review'){P.wrong[sid]=P.wrong[sid].filter(k=>k!==key)}
+ creditPlan(sid,activity,good);save();
+}
+function resolveItem(sid,key){
+ if(/^\d+$/.test(key)&&SUBJECTS[sid].questions[+key])return{sid,qi:+key,q:SUBJECTS[sid].questions[+key]};
+ const x=EXTRA.find(e=>e.sid===sid&&e.id===key);return x?{sid,qi:x.id,q:x.q}:null;
+}
+function startReview(id){
+ ensureP();const wrong=(P.wrong[id]||[]).map(k=>resolveItem(id,k)).filter(Boolean);
+ if(!wrong.length){
+   const s=SUBJECTS[id];let h='<button class="back" onclick="subject(\''+id+'\')">‹ '+esc(s.name)+'</button><div class="card center"><h2>🔁 جزء المراجعة</h2><p>🎉 لا توجد أسئلة غلطت فيها في '+esc(s.name)+' حتى الآن!</p><p class="mut">راجع النقاط الأساسية ثم جرّب أسئلة عينة:</p></div>';
+   s.units.forEach(u=>{h+='<div class="card"><h3>'+esc(u.name)+'</h3><div class="mut" style="line-height:1.9">'+esc(u.summary)+'</div></div>'});
+   h+='<div class="row"><button class="btn pri" onclick="study(\''+id+'\',null)">📖 أسئلة عينة للمراجعة</button><button class="btn orange" onclick="startQuiz(\''+id+'\',null)">🔀 اختبار مخلوط</button></div>';
+   app.innerHTML=h;window.scrollTo(0,0);return;
+ }
+ startQuiz(id,null,{pool:wrong,mode:'review',count:Math.min(20,wrong.length)});
+}
+function startSim(id){startQuiz(id,null,{mode:'sim',sim:true,count:20})}
+/* --- kind rendering (quiz + study share) --- */
+let _reg={};
+function kindHTML(q,ctx){
+ if(!q.kind||q.kind==='mcq'||q.kind==='tf'||q.kind==='fillc'){
+   const qq=q.kind?shuffledQ(q):q; if(ctx==='quiz'){quiz.items[quiz.idx].q=qq}
+   let h='';qq.o.forEach((o,oi)=>{h+='<button class="opt'+(isEng(o)?' ltr':'')+'" id="opt'+oi+'" onclick="answer('+oi+')">'+'أبجد'[oi]+') '+esc(o)+'</button>'});return h;
+ }
+ if(q.kind==='fillt')return '<input type="text" id="fillIn" placeholder="اكتب إجابتك هنا"><div class="row"><button class="btn pri" onclick="answerFill()">✔️ تحقق من الإجابة</button></div>';
+ if(q.kind==='match'){
+   const rights=shuffle(q.pairs.map(p=>p[1]));let h='';
+   q.pairs.forEach((p,i)=>{h+='<div class="matchrow"><div class="q" style="font-size:16px">'+esc(p[0])+'</div><select id="match'+i+'"><option value="">اختر الإجابة…</option>'+rights.map(r=>'<option>'+esc(r)+'</option>').join('')+'</select></div>'});
+   return h+'<div class="row"><button class="btn pri" onclick="answerMatch()">✔️ تحقق من التوصيل</button></div>';
+ }
+ if(q.kind==='order'){
+   const steps=shuffle(q.steps);let h='<div class="mut">اضغط الخطوات بالترتيب الصحيح:</div><div id="ordPicked" class="expl">ترتيبك: —</div>';
+   steps.forEach(st=>{h+='<button class="opt ordbtn" onclick="pickOrder(this)" data-step="'+esc(st)+'">'+esc(st)+'</button>'});
+   return h+'<div class="row"><button class="btn pri" onclick="answerOrder()">✔️ تحقق من الترتيب</button><button class="btn" onclick="renderQ()">↺ إعادة</button></div>';
+ }
+ if(q.kind==='essay')return '<textarea id="essayIn" rows="4" placeholder="اكتب إجابتك القصيرة هنا…"></textarea><div class="row"><button class="btn pri" onclick="revealEssay()">👀 إظهار الإجابة النموذجية</button></div><div id="essayModel"></div>';
+ return '';
+}
+function quizFeedback(good,q){
+ const praise=["أحسنت يا بطل! 🎉","رائع! إجابة صحيحة 🌟","ممتاز! واصل التقدم 🚀","برافو عليك! 👏"];
+ document.getElementById('feedback').innerHTML='<div class="expl">'+(good?praise[Math.floor(Math.random()*praise.length)]:'❌ ليست الإجابة الصحيحة، لا بأس — تعلمها الآن:')+'<br>'+esc(q.e||'')+'</div><button class="bigbtn" onclick="nextQ()">'+(quiz.idx+1<quiz.items.length?'السؤال التالي ›':'عرض النتيجة 🏁')+'</button>';
+}
+function scoreQuizItem(good,partial){
+ const it=quiz.items[quiz.idx];
+ if(good){quiz.score+=10;quiz.correctCount++;P.correct++;P.points+=10}else{quiz.score+=partial||0;P.points+=2}
+ P.seen[it.sid+":"+it.qi]=1;recordResult(it.sid,it.qi,good,quiz.mode==='review'?'review':'quiz');save();
+}
+function answerFill(){if(quiz.answered)return;quiz.answered=true;const q=quiz.items[quiz.idx].q;const v=document.getElementById('fillIn').value;const good=normAns(v)===normAns(q.answer);const inp=document.getElementById('fillIn');inp.disabled=true;inp.style.background=good?'#16A34A':'#DC2626';inp.style.color='#fff';scoreQuizItem(good);quizFeedback(good,{e:(good?'':'الإجابة الصحيحة: '+q.answer+' — ')+(q.e||'')})}
+function answerMatch(){if(quiz.answered)return;quiz.answered=true;const q=quiz.items[quiz.idx].q;let ok=0;q.pairs.forEach((p,i)=>{const sel=document.getElementById('match'+i);const good=sel.value===p[1];if(good)ok++;sel.disabled=true;sel.classList.add(good?'good':'wrong');if(!good)sel.insertAdjacentHTML('afterend','<div class="mut">✅ الصح: '+esc(p[1])+'</div>')});const all=ok===q.pairs.length;scoreQuizItem(all,Math.round(ok/q.pairs.length*10));quizFeedback(all,{e:'وصلت '+ok+' من '+q.pairs.length+' صح. '+(q.e||'')})}
+let _picked=[];
+function pickOrder(btn){if(btn.disabled)return;btn.disabled=true;btn.classList.add('picked');_picked.push(btn.dataset.step);const el=document.getElementById('ordPicked');if(el)el.textContent='ترتيبك: '+_picked.join(' ← ')}
+function answerOrder(){if(quiz.answered)return;const q=quiz.items[quiz.idx].q;if(_picked.length<q.steps.length){alert('رتّب كل الخطوات أولًا');return}quiz.answered=true;let ok=0;q.steps.forEach((st,i)=>{if(_picked[i]===st)ok++});document.querySelectorAll('.ordbtn').forEach(b=>{const pos=q.steps.indexOf(b.dataset.step);b.classList.remove('picked');b.classList.add(_picked[pos]===b.dataset.step?'good':'wrong')});const all=ok===q.steps.length;scoreQuizItem(all,Math.round(ok/q.steps.length*10));quizFeedback(all,{e:'الترتيب الصحيح: '+q.steps.join(' ← ')})}
+function revealEssay(){const q=quiz.items[quiz.idx].q;document.getElementById('essayModel').innerHTML='<div class="expl">✅ الإجابة النموذجية:<br>'+esc(q.model||q.e)+'</div><div class="mut">قارن إجابتك بالنموذجية ثم قيّم نفسك بصدق:</div><div class="row"><button class="btn pri" onclick="answerEssay(true)">✅ أجبت صح</button><button class="btn" onclick="answerEssay(false)">📚 أحتاج مراجعة</button></div>'}
+function answerEssay(good){if(quiz.answered)return;quiz.answered=true;scoreQuizItem(good);quizFeedback(good,quiz.items[quiz.idx].q)}
+/* study cards for new kinds */
+function extraCard(id,s,x,n){
+ const q=x.q,uid=id+'|'+x.id;_reg[uid]={sid:id,qi:x.id,q};
+ let h='<div class="card study-card" data-uid="'+uid+'"><span class="chip">'+KINDNAME[q.kind]+'</span><span class="chip">أسئلة '+q.t+'</span><span class="chip">'+esc(s.units[q.u].name)+'</span><div class="q'+(isEng(q.q)?' ltr':'')+'">'+(n+1)+'. '+esc(q.q)+'</div><div class="kindbody">';
+ if(q.kind==='tf'||q.kind==='fillc'){const qq=shuffledQ(q);_reg[uid].qq=qq;qq.o.forEach((o,oi)=>{h+='<button class="opt'+(isEng(o)?' ltr':'')+'" onclick="studyKindOpt(this,\''+uid+'\','+oi+')">'+'أبجد'[oi]+') '+esc(o)+'</button>'})}
+ else if(q.kind==='fillt'){h+='<input type="text" placeholder="اكتب إجابتك هنا"><div class="row"><button class="btn pri" onclick="studyKindFill(this,\''+uid+'\')">✔️ تحقق</button></div>'}
+ else if(q.kind==='match'){const rights=shuffle(q.pairs.map(p=>p[1]));q.pairs.forEach((p,i)=>{h+='<div class="matchrow"><div class="q" style="font-size:16px">'+esc(p[0])+'</div><select><option value="">اختر الإجابة…</option>'+rights.map(r=>'<option>'+esc(r)+'</option>').join('')+'</select></div>'});h+='<div class="row"><button class="btn pri" onclick="studyKindMatch(this,\''+uid+'\')">✔️ تحقق من التوصيل</button></div>'}
+ else if(q.kind==='order'){h+='<div class="mut">اضغط الخطوات بالترتيب الصحيح:</div><div class="expl ordpicked">ترتيبك: —</div>';shuffle(q.steps).forEach(st=>{h+='<button class="opt ordbtn" onclick="studyPickOrder(this)" data-step="'+esc(st)+'">'+esc(st)+'</button>'});h+='<div class="row"><button class="btn pri" onclick="studyKindOrder(this,\''+uid+'\')">✔️ تحقق من الترتيب</button></div>'}
+ else if(q.kind==='essay'){h+='<textarea rows="4" placeholder="اكتب إجابتك القصيرة هنا…"></textarea><div class="row"><button class="btn pri" onclick="studyKindEssay(this,\''+uid+'\')">👀 إظهار الإجابة النموذجية</button></div><div class="essaymodel"></div>'}
+ h+='</div><div class="expl kindfeed" style="display:none"></div></div>';return h;
+}
+function studyFeed(card,good,text){const f=card.querySelector('.kindfeed');f.style.display='block';f.innerHTML=(good?'✅ أحسنت! ':'❌ راجع الإجابة الصحيحة: ')+esc(text)}
+function studyDone(card,uid,good){if(card.dataset.done)return false;card.dataset.done=1;const r=_reg[uid];recordResult(r.sid,r.qi,good,'study');markSeen(r.sid,r.qi);return true}
+function studyKindOpt(btn,uid,oi){const card=btn.closest('.study-card');if(card.dataset.done)return;const qq=_reg[uid].qq;const good=oi===qq.a;card.querySelectorAll('.opt').forEach((b,i)=>{b.disabled=true;if(i===qq.a){b.classList.add('good');b.textContent='✅ '+b.textContent}else if(i===oi){b.classList.add('wrong');b.textContent='❌ '+b.textContent}});studyFeed(card,good,qq.e);studyDone(card,uid,good)}
+function studyKindFill(btn,uid){const card=btn.closest('.study-card');if(card.dataset.done)return;const q=_reg[uid].q;const inp=card.querySelector('input');const good=normAns(inp.value)===normAns(q.answer);inp.disabled=true;inp.style.background=good?'#16A34A':'#DC2626';inp.style.color='#fff';studyFeed(card,good,(good?'':('الصح: '+q.answer+' — '))+q.e);studyDone(card,uid,good)}
+function studyKindMatch(btn,uid){const card=btn.closest('.study-card');if(card.dataset.done)return;const q=_reg[uid].q;let ok=0;card.querySelectorAll('select').forEach((sel,i)=>{const good=sel.value===q.pairs[i][1];if(good)ok++;sel.disabled=true;sel.classList.add(good?'good':'wrong');if(!good)sel.insertAdjacentHTML('afterend','<div class="mut">✅ الصح: '+esc(q.pairs[i][1])+'</div>')});studyFeed(card,ok===q.pairs.length,'وصلت '+ok+' من '+q.pairs.length+' صح. '+q.e);studyDone(card,uid,ok===q.pairs.length)}
+function studyPickOrder(btn){if(btn.disabled)return;btn.disabled=true;btn.classList.add('picked');const card=btn.closest('.study-card');card._picked=card._picked||[];card._picked.push(btn.dataset.step);card.querySelector('.ordpicked').textContent='ترتيبك: '+card._picked.join(' ← ')}
+function studyKindOrder(btn,uid){const card=btn.closest('.study-card');if(card.dataset.done)return;const q=_reg[uid].q;const picked=card._picked||[];if(picked.length<q.steps.length){alert('رتّب كل الخطوات أولًا');return}let ok=0;q.steps.forEach((st,i)=>{if(picked[i]===st)ok++});card.querySelectorAll('.ordbtn').forEach(b=>{const pos=q.steps.indexOf(b.dataset.step);b.classList.remove('picked');b.classList.add(picked[pos]===b.dataset.step?'good':'wrong')});studyFeed(card,ok===q.steps.length,'الترتيب الصحيح: '+q.steps.join(' ← '));studyDone(card,uid,ok===q.steps.length)}
+function studyKindEssay(btn,uid){const card=btn.closest('.study-card');const q=_reg[uid].q;card.querySelector('.essaymodel').innerHTML='<div class="expl">✅ الإجابة النموذجية:<br>'+esc(q.model||q.e)+'</div><div class="row"><button class="btn pri" onclick="studyEssayMark(this,\''+uid+'\',true)">✅ أجبت صح</button><button class="btn" onclick="studyEssayMark(this,\''+uid+'\',false)">📚 أحتاج مراجعة</button></div>'}
+function studyEssayMark(btn,uid,good){const card=btn.closest('.study-card');studyFeed(card,good,good?'أحسنت، واصل!':'ستظهر هذه في جزء المراجعة حتى تتقنها.');studyDone(card,uid,good)}
+function printKind(q,withAnswers){
+ let h='';
+ if(!q.kind||q.o){q.o.forEach((o,oi)=>{h+='<div class="po"'+(isEng(o)?' dir="ltr" style="text-align:left"':'')+'>'+'أبجد'[oi]+') '+esc(o)+(withAnswers&&oi===q.a?' ✔':'')+'</div>'})}
+ else if(q.kind==='fillt'){h+='<div class="po">الإجابة: ............................'+(withAnswers?' ✔ '+esc(q.answer):'')+'</div>'}
+ else if(q.kind==='match'){const rights=shuffle(q.pairs.map(p=>p[1]));q.pairs.forEach((p,i)=>{h+='<div class="po">'+(i+1)+') '+esc(p[0])+' &nbsp;⇄&nbsp; '+esc(rights[i])+(withAnswers?' &nbsp;✔ الصح: '+esc(p[1]):'')+'</div>'})}
+ else if(q.kind==='order'){shuffle(q.steps).forEach((st,i)=>{h+='<div class="po">( ) '+esc(st)+'</div>'});if(withAnswers)h+='<div>الترتيب الصحيح: '+esc(q.steps.join(' ← '))+'</div>'}
+ else if(q.kind==='essay'){h+='<div class="po">........................................................................<br>........................................................................</div>';if(withAnswers)h+='<div>الإجابة النموذجية: '+esc(q.model||q.e)+'</div>'}
+ if(withAnswers&&q.e&&q.kind!=='essay'&&q.kind!=='order')h+='<div>الشرح: '+esc(q.e)+'</div>';
+ return h;
+}
+/* --- study plan: auto-completion by correct solving --- */
+const PLAN_TARGET=7;
+const DAYNAMES=['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'];
+function planSessions(){
+ ensureP();const{hours,days,mins}=P.plan;
+ const perDay=Math.max(1,Math.round(hours*60/mins));
+ const pattern=['science','math','english','arabic','science','math','english','science','arabic','math'];
+ const acts=[['study','📖 جزء الأسئلة'],['quiz','🔀 جزء خلط الأسئلة'],['review','🔁 جزء المراجعة']];
+ const occ={};const out=[];
+ for(let d=0;d<days;d++){const sessions=[];
+  for(let i=0;i<perDay;i++){
+   const sid=pattern[(d*perDay+i)%pattern.length];
+   occ[sid]=(occ[sid]||0)+1;
+   const unit=(occ[sid]-1)%SUBJECTS[sid].units.length;
+   const act=acts[(d*perDay+i)%3];
+   sessions.push({key:'h'+hours+'d'+days+'m'+mins+'-d'+d+'s'+i,day:d,sid,unit,act:act[0],actName:act[1]});
+  }
+  out.push({day:d,name:DAYNAMES[d],sessions});
+ }
+ return out;
+}
+function sessProg(key){ensureP();return P.plan.prog[key]||{correct:0,total:0}}
+function sessDone(key){return sessProg(key).correct>=PLAN_TARGET}
+function creditPlan(sid,activity,good){
+ ensureP();
+ const days=planSessions();
+ for(const day of days)for(const s of day.sessions){
+   if(s.sid===sid&&s.act===activity&&!sessDone(s.key)){
+     const pr=P.plan.prog[s.key]=P.plan.prog[s.key]||{correct:0,total:0};
+     pr.total++;if(good)pr.correct++;
+     if(sessDone(s.key))awardDayIfComplete(day);
+     return;
+   }
+ }
+}
+function todayIndex(){const map={6:0,0:1,1:2,2:3,3:4,4:5,5:6};return map[new Date().getDay()]}
+function awardDayIfComplete(day){
+ const today=todayIndex();if(day.day!==today)return;
+ if(!day.sessions.every(s=>sessDone(s.key)))return;
+ const ds=new Date().toDateString();
+ if(!P.plan.awarded[ds]){P.plan.awarded[ds]=1;P.points+=50}
+}
+function todayReminder(){
+ ensureP();const days=planSessions();const t=todayIndex();
+ if(t>=days.length)return '';
+ const day=days[t];const left=day.sessions.filter(s=>!sessDone(s.key)).length;
+ if(!left)return '<div class="card center">🌟 أحسنت! أنهيت جلسات اليوم ('+day.name+') كلها بالحل الصحيح</div>';
+ return '<div class="card center" style="border-color:var(--pri2)">⏰ <b>تذكير اليوم ('+day.name+'):</b> باقي '+left+' جلسة في جدول المذاكرة — تكتمل تلقائيًا عندما تحل '+PLAN_TARGET+' أسئلة صح في كل جلسة <button class="btn orange" onclick="planPage()">افتح الجدول</button></div>';
+}
+function planPage(){
+ ensureP();const days=planSessions();const t=todayIndex();
+ let total=0,done=0;days.forEach(d=>d.sessions.forEach(s=>{total++;if(sessDone(s.key))done++}));
+ const weekPct=total?Math.round(done/total*100):0;
+ let streak=0;for(const d of days){if(d.sessions.every(s=>sessDone(s.key)))streak++;else break}
+ let h='<button class="back" onclick="home()">‹ كل المواد</button><h2>📅 جدول المذاكرة — المواد الأساسية</h2>';
+ h+='<div class="mut">الإنجليزية • الرياضيات • لغتي الخالدة • العلوم — العلوم والرياضيات بوزن أكبر. <b>لا توجد علامة يدوية:</b> الجلسة تصبح «تم ✅» تلقائيًا عندما تحل '+PLAN_TARGET+' أسئلة صحيحة فيها.</div>';
+ h+='<div class="card"><h3>⚙️ إعدادات الجدول</h3>';
+ h+='<label class="f">كم ساعة مذاكرة في اليوم؟</label><select id="planHours">'+[1,2,3,4,5,6].map(v=>'<option '+(P.plan.hours===v?'selected':'')+'>'+v+'</option>').join('')+'</select>';
+ h+='<label class="f">أيام المذاكرة في الأسبوع</label><select id="planDays">'+[3,4,5,6,7].map(v=>'<option '+(P.plan.days===v?'selected':'')+'>'+v+'</option>').join('')+'</select>';
+ h+='<label class="f">مدة الجلسة (وبعدها استراحة قصيرة)</label><select id="planMins">'+[25,40,50].map(v=>'<option value="'+v+'" '+(P.plan.mins===v?'selected':'')+'>'+v+' دقيقة</option>').join('')+'</select>';
+ h+='<div class="row"><button class="btn pri" onclick="savePlanSettings()">🔄 إنشاء / تحديث الجدول</button><button class="btn" onclick="resetWeek()">🧹 تصفير الأسبوع</button></div></div>';
+ h+='<div class="card center"><h3>تقدم الأسبوع: '+done+' من '+total+' جلسة ('+weekPct+'٪)</h3><div class="bar"><i style="width:'+weekPct+'%"></i></div><div class="mut">🔥 أيام مكتملة على التوالي: '+streak+' • ⭐ إكمال جلسات اليوم كلها = +٥٠ نقطة</div></div>';
+ h+=todayReminder();
+ days.forEach(day=>{
+   const dDone=day.sessions.filter(s=>sessDone(s.key)).length;
+   h+='<div class="plan-day'+(day.day===t?' today':'')+'"><h3>'+day.name+(day.day===t?' — اليوم ⏰':'')+' <span class="mut">('+dDone+'/'+day.sessions.length+' تم)</span></h3>';
+   day.sessions.forEach(s=>{
+     const pr=sessProg(s.key),isDone=sessDone(s.key),sub=SUBJECTS[s.sid];
+     const wrongN=P.wrong[s.sid]?P.wrong[s.sid].length:0;
+     h+='<div class="session'+(isDone?' done':'')+'"><div class="grow"><b>'+sub.icon+' '+esc(sub.name)+'</b> — '+esc(sub.units[s.unit].name)+'<br><span class="chip">'+s.actName+'</span><span class="mut">'+P.plan.mins+' دقيقة'+(s.act==='review'?' • غلطاتك: '+wrongN:'')+'</span><div class="bar"><i style="width:'+Math.min(100,Math.round(pr.correct/PLAN_TARGET*100))+'%"></i></div><small>'+(isDone?'✅ تم — أحسنت!':'حلّيت '+pr.correct+' من '+PLAN_TARGET+' صح'+(pr.total?' (حاولت '+pr.total+' سؤال)':'')+' — أكمل الحل الصحيح ليصبح «تم» تلقائيًا')+'</small></div>';
+     h+='<button class="btn '+(isDone?'':'pri')+'" onclick="startSession(\''+s.sid+'\','+s.unit+',\''+s.act+'\')">'+(isDone?'↺ تدرب أكثر':'▶️ ابدأ')+'</button></div>';
+   });
+   h+='</div>';
+ });
+ h+='<div class="card"><h3>💡 أفكار تساعدك</h3><div class="mut" style="line-height:2">• جزء المراجعة يجمع تلقائيًا الأسئلة التي غلطت فيها، وتختفي منه عندما تجيبها صح.<br>• اختبار المحاكاة بوقت موجود داخل كل مادة أساسية.<br>• بعد كل جلسة خذ استراحة ٥–١٠ دقائق بعيدًا عن الجوال.<br>• ركّز على رفع «صح» لا على إنهاء الجلسة بسرعة — التطبيق لا يعتمد «تم» إلا بالحل الصحيح.</div></div>';
+ app.innerHTML=h;window.scrollTo(0,0);
+}
+function startSession(sid,unit,act){
+ if(act==='study')study(sid,unit);
+ else if(act==='quiz')startQuiz(sid,unit);
+ else startReview(sid);
+}
+function savePlanSettings(){
+ P.plan.hours=+document.getElementById('planHours').value;
+ P.plan.days=+document.getElementById('planDays').value;
+ P.plan.mins=+document.getElementById('planMins').value;
+ save();planPage();
+}
+function resetWeek(){if(!confirm('تصفير تقدم جلسات هذا الأسبوع والبدء من جديد؟'))return;P.plan.prog={};save();planPage()}
+
+ensureP();renderStats();home();
 </script>
 </body>
 </html>
